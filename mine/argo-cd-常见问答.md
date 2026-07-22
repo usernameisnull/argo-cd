@@ -1,5 +1,39 @@
 # Argo CD 常见问答
 
+## 内部gitlab无法访问
+获取gitlab的信息
+```bash
+ssh-keyscan -t ed25519,ecdsa,rsa your_gitlab
+# ssh-keyscan 的作用是获取远程 SSH 服务器的公钥（Host Key），通常用于生成 known_hosts 文件，避免首次连接时出现交互确认。
+# 也可以直接扫出所有的公钥
+ssh-keyscan your_gitlab
+```
+在argocd的页面:
+```text
+dashboard->Settings->Repository certificates and known hosts->ADD SSH KNOWN HOSTS
+# 最后一行不要有换行
+```
+
+`Repository certificates and known hosts`有一些内置的, 是在`argocd-ssh-known-hosts-cm`cm里(mine/argocd-ssh-known-hosts.cm.yaml), 在页面上添加的也是append到这个cm
+
+添加仓库的连接, 很多application部署失败就是因为根本没有连接上gitlab之类的仓库
+```text
+dashboard->Settings->CONNECT REPO
+```
+会有一个repo-860063526类似的secret, 其实手动在后面加一个secret(mine/connect-repo.secret.yaml)也可以起到类似的作用
+
+## 安装
+```bash
+k apply -n argocd --server-side --force-conflicts -f mine/install.yaml
+```
+
+一定要有`--server-side --force-conflicts`, 不然会报:
+```text
+The CustomResourceDefinition "applicationsets.argoproj.io" is invalid: metadata.annotations: Too long: must have at most 262144 bytes
+```
+会没有`applicationsets.argoproj.io`这个crd, 会导致类似的pod `Pod: argocd-applicationset-controller-5bb8b55f98-kssql`不断的重启
+
+
 ## 1. 项目会打包出几个镜像？
 
 Argo CD 项目自身的核心构建产物是 **1 个业务镜像**：
